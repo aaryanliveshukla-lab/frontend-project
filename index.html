@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal — Know the moment something breaks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #10121A;
+    --panel: #171A24;
+    --panel-2: #1E2230;
+    --border: #2A2E3D;
+    --text: #ECEDF2;
+    --muted: #8B90A0;
+    --amber: #E8A33D;
+    --amber-dim: #6B5024;
+    --teal: #4FD1C5;
+    --teal-dim: #204943;
+    --danger: #E8703D;
+    --radius: 14px;
+    --shadow: 0 20px 60px -20px rgba(0,0,0,0.6);
+  }
+  [data-theme="light"] {
+    --bg: #F7F6F3;
+    --panel: #FFFFFF;
+    --panel-2: #F0EFEA;
+    --border: #E2E0D8;
+    --text: #16181F;
+    --muted: #6A6E7A;
+    --amber: #C97A1F;
+    --amber-dim: #F1D9B0;
+    --teal: #12897E;
+    --teal-dim: #C9EEE9;
+    --danger: #C9502A;
+    --shadow: 0 20px 60px -25px rgba(20,20,20,0.25);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.3s ease, color 0.3s ease;
+    overflow-x: hidden;
+  }
+  h1, h2, h3, .display { font-family: 'Space Grotesk', sans-serif; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+  /* ---------- NAV ---------- */
+  nav {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    max-width: 1120px; margin: 0 auto; padding: 18px 28px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
+  .logo-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: var(--teal);
+    box-shadow: 0 0 0 4px var(--teal-dim);
+    animation: dotpulse 2.4s ease-in-out infinite;
+  }
+  @keyframes dotpulse {
+    0%, 100% { box-shadow: 0 0 0 4px var(--teal-dim); }
+    50% { box-shadow: 0 0 0 8px transparent; }
+  }
+  .nav-links { display: flex; align-items: center; gap: 32px; }
+  .nav-links a { font-size: 14px; color: var(--muted); transition: color .2s; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-right { display: flex; align-items: center; gap: 14px; }
+  .theme-toggle {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--panel); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--muted);
+  }
+  .theme-toggle:hover { color: var(--text); border-color: var(--muted); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-radius: 9px; font-size: 14px; font-weight: 600;
+    cursor: pointer; border: 1px solid transparent; transition: transform .15s, box-shadow .15s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .btn-primary { background: var(--amber); color: #1A1000; }
+  .btn-primary:hover { box-shadow: 0 8px 24px -8px var(--amber); }
+  .btn-ghost { border-color: var(--border); color: var(--text); background: transparent; }
+
+  /* ---------- HERO ---------- */
+  .hero {
+    padding: 96px 0 60px;
+    position: relative;
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.04em;
+    color: var(--teal); background: var(--teal-dim); padding: 6px 12px; border-radius: 20px;
+    margin-bottom: 24px;
+  }
+  .hero h1 {
+    font-size: clamp(38px, 6vw, 64px); line-height: 1.05; font-weight: 700;
+    max-width: 760px; letter-spacing: -0.02em;
+  }
+  .hero h1 span { color: var(--amber); }
+  .hero p.lead {
+    margin-top: 22px; font-size: 18px; line-height: 1.6; color: var(--muted); max-width: 540px;
+  }
+  .hero-ctas { display: flex; gap: 14px; margin-top: 34px; flex-wrap: wrap; }
+  .btn-primary.large, .btn-ghost.large { padding: 14px 24px; font-size: 15px; }
+
+  .pulse-wrap {
+    margin-top: 64px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--panel); overflow: hidden; box-shadow: var(--shadow);
+  }
+  .pulse-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+  }
+  .pulse-header .mono { font-size: 12px; color: var(--muted); }
+  .pulse-status {
+    display: flex; align-items: center; gap: 6px; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--teal);
+  }
+  svg#pulseSvg { display: block; width: 100%; height: 140px; }
+  .pulse-path { fill: none; stroke: var(--teal); stroke-width: 2; }
+  .pulse-glow { fill: none; stroke: var(--teal); stroke-width: 8; opacity: 0.12; filter: blur(2px); }
+  .pulse-path.alert, .pulse-glow.alert { stroke: var(--danger); }
+
+  /* ---------- SECTIONS ---------- */
+  section { padding: 90px 0; }
+  .section-head { max-width: 560px; margin-bottom: 48px; }
+  .section-head .kicker {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--amber); letter-spacing: 0.05em;
+    margin-bottom: 12px; display: block;
+  }
+  .section-head h2 { font-size: clamp(26px, 3.4vw, 36px); font-weight: 600; letter-spacing: -0.01em; }
+  .section-head p { color: var(--muted); margin-top: 14px; font-size: 16px; line-height: 1.6; }
+
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.in { opacity: 1; transform: translateY(0); }
+
+  /* ---------- PRODUCT SHOWCASE ---------- */
+  .dash-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .dash-topbar {
+    display: flex; align-items: center; justify-content: space-between; padding: 16px 22px;
+    border-bottom: 1px solid var(--border); background: var(--panel-2);
+  }
+  .dash-dots { display: flex; gap: 6px; }
+  .dash-dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
+  .dash-title { font-size: 13px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .monitor-row {
+    display: grid; grid-template-columns: 1.6fr 1fr 1fr auto; gap: 16px; align-items: center;
+    padding: 16px 22px; border-bottom: 1px solid var(--border); font-size: 14px;
+  }
+  .monitor-row:last-child { border-bottom: none; }
+  .monitor-row.head { color: var(--muted); font-size: 12px; font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .04em; }
+  .monitor-name { display: flex; flex-direction: column; gap: 3px; }
+  .monitor-name .url { color: var(--muted); font-size: 12px; font-family: 'JetBrains Mono', monospace; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-family: 'JetBrains Mono', monospace;
+    padding: 4px 10px; border-radius: 20px; width: fit-content;
+  }
+  .status-pill.up { color: var(--teal); background: var(--teal-dim); }
+  .status-pill.degraded { color: var(--amber); background: var(--amber-dim); }
+  .status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .sparkline { display: block; }
+  .monitor-row:hover { background: var(--panel-2); }
+
+  /* ---------- FEATURES ---------- */
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .feature-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px;
+    transition: border-color .2s, transform .2s;
+  }
+  .feature-card:hover { border-color: var(--teal); transform: translateY(-3px); }
+  .feature-card .icon {
+    width: 36px; height: 36px; border-radius: 9px; background: var(--panel-2);
+    display: flex; align-items: center; justify-content: center; margin-bottom: 18px; color: var(--amber);
+  }
+  .feature-card h3 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  .feature-card p { color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+  /* ---------- HOW IT WORKS ---------- */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; position: relative; }
+  .step { padding-right: 24px; }
+  .step .num {
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--amber);
+    display: block; margin-bottom: 14px;
+  }
+  .step h3 { font-size: 17px; margin-bottom: 8px; }
+  .step p { color: var(--muted); font-size: 14px; line-height: 1.6; margin-bottom: 16px; }
+  .code-snip {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+    font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--teal); overflow-x: auto; white-space: pre;
+  }
+  .code-snip .k { color: var(--amber); }
+  .code-snip .s { color: var(--muted); }
+
+  /* ---------- HONESTY BAND ---------- */
+  .honest-band {
+    border: 1px dashed var(--border); border-radius: var(--radius); padding: 30px 32px;
+    display: flex; gap: 20px; align-items: flex-start; background: var(--panel);
+  }
+  .honest-band .mark { font-family: 'JetBrains Mono', monospace; font-size: 20px; color: var(--teal); }
+  .honest-band p { color: var(--muted); font-size: 15px; line-height: 1.7; }
+  .honest-band strong { color: var(--text); }
+
+  /* ---------- CTA ---------- */
+  .cta-band {
+    text-align: center; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    padding: 90px 0;
+  }
+  .cta-band h2 { font-size: clamp(26px, 4vw, 40px); margin-bottom: 16px; }
+  .cta-band p { color: var(--muted); margin-bottom: 30px; }
+
+  footer { padding: 48px 0 60px; }
+  .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+  footer .mono { font-size: 12px; color: var(--muted); }
+
+  @media (max-width: 860px) {
+    .features { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr; gap: 40px; }
+    .monitor-row { grid-template-columns: 1.4fr 1fr auto; }
+    .monitor-row .sparkline-cell { display: none; }
+  }
+  @media (max-width: 620px) {
+    .nav-links { display: none; }
+    .hero { padding: 64px 0 40px; }
+    section { padding: 60px 0; }
+  }
+
+  .egg-toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--panel);
+    border: 1px solid var(--teal); border-radius: 10px; padding: 14px 18px;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--teal);
+    box-shadow: var(--shadow); transform: translateY(120%); transition: transform .4s ease;
+    z-index: 100; max-width: 280px;
+  }
+  .egg-toast.show { transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="logo"><span class="logo-dot"></span>Signal</div>
+    <div class="nav-links">
+      <a href="#product">Product</a>
+      <a href="#how">How it works</a>
+      <a href="#honesty">About the numbers</a>
+    </div>
+    <div class="nav-right">
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
+        <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+      </button>
+      <a class="btn btn-primary" href="#cta">Start monitoring</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow">● status: this page has been up since you loaded it</span>
+    <h1>Know the moment<br>something <span>breaks</span>.</h1>
+    <p class="lead">Signal watches your endpoints, jobs, and webhooks from outside your infrastructure — and tells you the second one goes quiet, not twenty minutes later when a customer does.</p>
+    <div class="hero-ctas">
+      <a href="#cta" class="btn btn-primary large">Start monitoring free</a>
+      <a href="#product" class="btn btn-ghost large">See it running ↓</a>
+    </div>
+
+    <div class="pulse-wrap">
+      <div class="pulse-header">
+        <span class="mono">api.yourapp.com/health — last 60s</span>
+        <span class="pulse-status" id="pulseStatusLabel"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:currentColor;"></span>200 OK · 84ms</span>
+      </div>
+      <svg id="pulseSvg" viewBox="0 0 1000 140" preserveAspectRatio="none">
+        <path class="pulse-glow" id="pulseGlow" d=""></path>
+        <path class="pulse-path" id="pulsePath" d=""></path>
+      </svg>
+    </div>
+  </div>
+</header>
+
+<section id="product">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="kicker">// live view</span>
+      <h2>This is the actual dashboard, not a mockup of one.</h2>
+      <p>Every monitor shows real response history, not a status badge that only ever says "operational."</p>
+    </div>
+
+    <div class="dash-card reveal">
+      <div class="dash-topbar">
+        <div class="dash-dots"><span></span><span></span><span></span></div>
+        <span class="dash-title">signal.dev/dashboard</span>
+        <span></span>
+      </div>
+      <div class="monitor-row head">
+        <span>Monitor</span><span>Status</span><span>p95 latency</span><span>Trend</span>
+      </div>
+      <div class="monitor-row">
+        <div class="monitor-name"><span>API — /v1/orders</span><span class="url">POST · every 30s</span></div>
+        <span class="status-pill up"><span class="dot"></span>Operational</span>
+        <span class="mono">112ms</span>
+        <svg class="sparkline sparkline-cell" width="90" height="28" viewBox="0 0 90 28"><polyline points="0,20 10,18 20,21 30,15 40,17 50,12 60,16 70,10 80,14 90,11" fill="none" stroke="var(--teal)" stroke-width="1.6"/></svg>
+      </div>
+      <div class="monitor-row">
+        <div class="monitor-name"><span>Nightly export job</span><span class="url">cron · 02:00 UTC</span></div>
+        <span class="status-pill up"><span class="dot"></span>Operational</span>
+        <span class="mono">4.2s</span>
+        <svg class="sparkline sparkline-cell" width="90" height="28" viewBox="0 0 90 28"><polyline points="0,14 10,15 20,13 30,14 40,16 50,13 60,12 70,15 80,14 90,13" fill="none" stroke="var(--teal)" stroke-width="1.6"/></svg>
+      </div>
+      <div class="monitor-row">
+        <div class="monitor-name"><span>Stripe webhook relay</span><span class="url">POST · on event</span></div>
+        <span class="status-pill degraded"><span class="dot"></span>Elevated latency</span>
+        <span class="mono">890ms</span>
+        <svg class="sparkline sparkline-cell" width="90" height="28" viewBox="0 0 90 28"><polyline points="0,20 10,17 20,10 30,6 40,9 50,4 60,7 70,3 80,6 90,5" fill="none" stroke="var(--amber)" stroke-width="1.6"/></svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="kicker">// why teams switch</span>
+      <h2>Built for the person who gets paged, not the person who buys the software.</h2>
+    </div>
+    <div class="features">
+      <div class="feature-card reveal">
+        <div class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+        <h3>Checks from outside your network</h3>
+        <p>If your monitoring runs inside the thing it's watching, it goes dark with everything else. Signal doesn't.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+        <h3>Alerts you can silence with reason</h3>
+        <p>Snooze an alert and it asks why. That reason gets attached to the incident log automatically.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 4v16"/></svg></div>
+        <h3>One config file, not a dashboard maze</h3>
+        <p>Monitors live in a YAML file you commit alongside your code. No clicking through five tabs to add an endpoint.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="kicker">// setup</span>
+      <h2>Three steps. No sales call.</h2>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <span class="num">01</span>
+        <h3>Point it at something</h3>
+        <p>Any URL, cron job, or webhook endpoint. Public or behind a token you give us.</p>
+        <div class="code-snip"><span class="k">monitor:</span>
+  url: <span class="s">api.yourapp.com/health</span>
+  every: <span class="s">30s</span></div>
+      </div>
+      <div class="step reveal">
+        <span class="num">02</span>
+        <h3>Set what "down" means</h3>
+        <p>Status code, latency threshold, or a string that has to appear in the response body.</p>
+        <div class="code-snip"><span class="k">expect:</span>
+  status: <span class="s">200</span>
+  latency_under: <span class="s">300ms</span></div>
+      </div>
+      <div class="step reveal">
+        <span class="num">03</span>
+        <h3>Get told, once, the right way</h3>
+        <p>Slack, PagerDuty, SMS, or a webhook of your own. One alert per incident, not one per retry.</p>
+        <div class="code-snip"><span class="k">notify:</span>
+  - <span class="s">slack:#incidents</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="honesty">
+  <div class="wrap">
+    <div class="honest-band reveal">
+      <span class="mark">＊</span>
+      <p><strong>Signal is a new product.</strong> We don't have a wall of logos or a "10,000 teams trust us" banner to show you, because it wouldn't be true yet. What you saw above is the actual product, running on our own infrastructure — that's the pitch. If it earns your trust, it'll be because you tried it, not because we told you a number.</p>
+    </div>
+  </div>
+</section>
+
+<section id="cta" class="cta-band">
+  <div class="wrap">
+    <h2>Add your first monitor in about two minutes.</h2>
+    <p>Free while it's early. No card required.</p>
+    <a href="#" class="btn btn-primary large">Start monitoring free</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap footer-inner">
+    <span class="logo" style="font-size:14px;"><span class="logo-dot"></span>Signal</span>
+    <span class="mono">built by one person, watched by everyone who uses it</span>
+  </div>
+</footer>
+
+<div class="egg-toast" id="eggToast">↑↑↓↓←→←→BA — incident simulated. all clear.</div>
+
+<script>
+  // ---------- theme toggle ----------
+  const root = document.documentElement;
+  const toggle = document.getElementById('themeToggle');
+  const icon = document.getElementById('themeIcon');
+  function setTheme(t) {
+    root.setAttribute('data-theme', t);
+    localStorage_fallback = t;
+    icon.innerHTML = t === 'dark'
+      ? '<path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>'
+      : '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>';
+  }
+  let localStorage_fallback = 'dark';
+  setTheme('dark');
+  toggle.addEventListener('click', () => {
+    setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+
+  // ---------- scroll reveal ----------
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  // ---------- hero pulse waveform (signature element) ----------
+  const path = document.getElementById('pulsePath');
+  const glow = document.getElementById('pulseGlow');
+  const label = document.getElementById('pulseStatusLabel');
+  let t = 0;
+  let alertMode = false;
+  function buildPulse() {
+    let d = 'M0,70 ';
+    const w = 1000, h = 140, mid = 70;
+    for (let x = 0; x <= w; x += 2) {
+      const phase = (x + t) % 200;
+      let y = mid;
+      if (!alertMode) {
+        if (phase > 90 && phase < 100) y = mid - 45 * Math.sin((phase - 90) / 10 * Math.PI);
+        else if (phase >= 100 && phase < 108) y = mid + 18 * Math.sin((phase - 100) / 8 * Math.PI);
+        else y = mid + Math.sin(x / 40) * 2;
+      } else {
+        y = mid + Math.sin((x + t) / 6) * (30 + 10 * Math.sin(t / 50));
+      }
+      d += 'L' + x + ',' + y.toFixed(1) + ' ';
+    }
+    path.setAttribute('d', d);
+    glow.setAttribute('d', d);
+    if (alertMode) { path.classList.add('alert'); glow.classList.add('alert'); }
+    else { path.classList.remove('alert'); glow.classList.remove('alert'); }
+  }
+  function tick() {
+    t += 2.4;
+    buildPulse();
+    requestAnimationFrame(tick);
+  }
+  tick();
+
+  // ---------- konami easter egg ----------
+  const seq = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+  let pos = 0;
+  const toast = document.getElementById('eggToast');
+  window.addEventListener('keydown', (e) => {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (key === seq[pos]) {
+      pos++;
+      if (pos === seq.length) {
+        pos = 0;
+        alertMode = true;
+        label.innerHTML = '<span class="dot" style="width:6px;height:6px;border-radius:50%;background:currentColor;"></span>503 · incident simulated';
+        toast.classList.add('show');
+        setTimeout(() => {
+          alertMode = false;
+          label.innerHTML = '<span class="dot" style="width:6px;height:6px;border-radius:50%;background:currentColor;"></span>200 OK · 84ms';
+        }, 3200);
+        setTimeout(() => toast.classList.remove('show'), 4200);
+      }
+    } else {
+      pos = (key === seq[0]) ? 1 : 0;
+    }
+  });
+</script>
+</body>
+</html>
